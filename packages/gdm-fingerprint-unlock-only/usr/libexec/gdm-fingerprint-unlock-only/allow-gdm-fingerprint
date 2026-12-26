@@ -1,0 +1,63 @@
+#!/bin/sh
+# Gate GDM fingerprint authentication:
+# - Allow fingerprint only when the user already has a locked session
+#   (screen unlock, LockedHint=yes) AND (if pam-fprintd-clamshell is
+#   installed) the laptop lid is open.
+# - Otherwise, wait quietly until either:
+#     * the parent PAM worker (gdm-session-worker) exits -> exit 1
+#       (avoids both GNOME Shell AuthPrompt soft-reset races and orphaned
+#       sleep processes), OR
+#     * (when locked with lid closed) the lid opens -> exit 0 so PAM
+#       advances straight to pam_fprintd.so without needing Esc.
+self_pid=$$
+
+get_ppid() {
+    read -r stat_line < "/proc/$self_pid/stat" 2>/dev/null || return 1
+    stat_rest=${stat_line##*') '}
+    set -- $stat_rest
+    printf '%s\n' "${2:-}"
+}
+
+orig_ppid="$(get_ppid)"
+[ -n "$orig_ppid" ] && [ "$orig_ppid" != "1" ] || exit 1
+
+parent_alive() {
+    read -r stat_line < "/proc/$self_pid/stat" 2>/dev/null || return 1
+    stat_rest=${stat_line##*') '}
+    set -- $stat_rest
+    [ "${2:-}" = "$orig_ppid" ]
+}
+
+has_locked_session() {
+    [ -n "${PAM_USER:-}" ] || return 1
+    for sid in $(loginctl show-user "$PAM_USER" -p Sessions --value 2>/dev/null); do
+        if [ "$(loginctl show-session "$sid" -p LockedHint --value 2>/dev/null)" = "yes" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+lid_allows_fingerprint() {
+    if [ -x /usr/libexec/pam-fprintd-clamshell/allow-fprintd ]; then
+        PAM_SERVICE=gdm-fingerprint /usr/libexec/pam-fprintd-clamshell/allow-fprintd
+        return $?
+    fi
+    return 0
+}
+
+if has_locked_session; then
+    while parent_alive; do
+        if lid_allows_fingerprint; then
+            exit 0
+        fi
+        sleep 1
+    done
+    exit 1
+fi
+
+# Initial login (no locked session): stay parked until gdm-session-worker exits.
+while parent_alive; do
+    sleep 2
+done
+exit 1

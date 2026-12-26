@@ -1,0 +1,16 @@
+Package: gdm-fingerprint-unlock-only
+Version: 0.1.0
+Section: admin
+Priority: optional
+Architecture: all
+Maintainer: Ubuntu Fingerprint Clamshell Maintainers <noreply@localhost>
+Depends: gdm3, libpam-fprintd, libpam-runtime, systemd
+Recommends: pam-fprintd-clamshell
+Description: Require password on initial GDM login, allow fingerprint for screen unlock
+ Wraps /etc/pam.d/gdm-fingerprint (via dpkg-divert) so fingerprint
+ authentication is only allowed when the target user already has a locked
+ session (LockedHint=yes in systemd-logind). Initial logins after boot or
+ logout require a password so GNOME Keyring unlocks automatically, while
+ screen unlocks continue to accept fingerprints. Also prevents gdm-password
+ from invoking pam_fprintd.so via common-auth so password login never stalls
+ waiting for a fingerprint timeout.

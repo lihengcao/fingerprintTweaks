@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "install" ] || [ "$1" = "upgrade" ]; then
+    dpkg-divert --package gdm-fingerprint-unlock-only --add --rename \
+        --divert /etc/pam.d/gdm-fingerprint.distrib /etc/pam.d/gdm-fingerprint
+fi
+
+exit 0

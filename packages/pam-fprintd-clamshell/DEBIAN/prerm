@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    was_enabled=0
+    if [ -f /var/lib/pam/auth ] && grep -qx 'Module: fprintd-clamshell' /var/lib/pam/auth; then
+        was_enabled=1
+    fi
+
+    if [ "$was_enabled" = "1" ] && [ -f /usr/share/pam-configs/fprintd-no-gdm-password ]; then
+        pam-auth-update --package --remove fprintd-clamshell --enable fprintd-no-gdm-password
+    elif [ "$was_enabled" = "1" ] && [ -f /usr/share/pam-configs/fprintd ]; then
+        pam-auth-update --package --remove fprintd-clamshell --enable fprintd
+    else
+        pam-auth-update --package --remove fprintd-clamshell
+    fi
+fi
+
+exit 0

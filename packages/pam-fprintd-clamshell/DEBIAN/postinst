@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if [ -z "${2:-}" ]; then
+        pam-auth-update --package \
+            --disable fprintd \
+            --disable fprintd-no-gdm-password \
+            --enable fprintd-clamshell
+    else
+        pam-auth-update --package
+    fi
+fi
+
+exit 0

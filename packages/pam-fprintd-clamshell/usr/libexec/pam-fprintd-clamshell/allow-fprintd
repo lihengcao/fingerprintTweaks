@@ -1,0 +1,11 @@
+#!/bin/sh
+# Exit 1 to skip pam_fprintd.so when invoked via gdm-password (GDM handles
+# fingerprints separately in gdm-fingerprint) or when the laptop lid is closed.
+# Exit 0 otherwise (lid open, or logind unavailable -> normal behavior).
+[ "${PAM_SERVICE:-}" = "gdm-password" ] && exit 1
+
+if [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed 2>/dev/null)" = "b true" ]; then
+    exit 1
+fi
+
+exit 0

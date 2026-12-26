@@ -1,0 +1,15 @@
+Package: pam-fprintd-clamshell
+Version: 0.1.0
+Section: admin
+Priority: optional
+Architecture: all
+Maintainer: Ubuntu Fingerprint Clamshell Maintainers <noreply@localhost>
+Depends: libpam-fprintd, libpam-runtime, systemd
+Recommends: gdm-fingerprint-unlock-only
+Description: Skip fingerprint PAM prompts when the laptop lid is closed
+ Provides a pam-auth-update profile that checks systemd-logind's LidClosed
+ property before invoking pam_fprintd.so. When the laptop lid is closed
+ (clamshell mode), non-login PAM prompts such as Polkit (Snap/App Center)
+ and sudo skip straight to password authentication without waiting for a
+ fingerprint timeout. Also skips pam_fprintd.so when invoked via
+ gdm-password so GDM handles fingerprint auth solely through gdm-fingerprint.

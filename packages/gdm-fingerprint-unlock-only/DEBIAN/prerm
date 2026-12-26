@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    if [ -f /var/lib/pam/auth ] && grep -qx 'Module: fprintd-no-gdm-password' /var/lib/pam/auth \
+        && [ -f /usr/share/pam-configs/fprintd ]; then
+        pam-auth-update --package --remove fprintd-no-gdm-password --enable fprintd
+    else
+        pam-auth-update --package --remove fprintd-no-gdm-password
+    fi
+fi
+
+exit 0

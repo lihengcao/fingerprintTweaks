@@ -1,0 +1,4 @@
+#%PAM-1.0
+# Managed by gdm-fingerprint-unlock-only (original diverted to gdm-fingerprint.distrib)
+auth	requisite	pam_exec.so quiet /usr/libexec/gdm-fingerprint-unlock-only/allow-gdm-fingerprint
+@include gdm-fingerprint.distrib

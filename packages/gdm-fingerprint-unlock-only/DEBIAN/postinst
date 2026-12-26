@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if [ -f /var/lib/pam/auth ] && grep -qx 'Module: fprintd' /var/lib/pam/auth; then
+        # Stock fprintd is active in common-auth; swap to fprintd-no-gdm-password
+        # so gdm-password does not claim the sensor and stall on initial login.
+        # (If fprintd-clamshell is active instead, it already skips gdm-password.)
+        pam-auth-update --package --disable fprintd --enable fprintd-no-gdm-password
+    else
+        pam-auth-update --package
+    fi
+fi
+
+exit 0
