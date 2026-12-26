@@ -56,6 +56,7 @@ for pkg in "${PACKAGES[@]}"; do
         printf 'Installed-Size: %s\n' "$installed_size" >> "$control"
     fi
 
+    rm -f "$DIST_DIR/${pkg}_"*_all.deb
     out_deb="$DIST_DIR/${pkg}_${pkg_version}_all.deb"
     dpkg-deb --root-owner-group --build "$stage" "$out_deb" >/dev/null
     built+=("$out_deb")

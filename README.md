@@ -78,3 +78,27 @@ Instead of failing immediately (which triggers a GNOME Shell `AuthPrompt` soft-r
 
 - It records its parent `gdm-session-worker` PID via `/proc/$$/stat` and exits automatically once `gdm-session-worker` exits after password login, leaving zero orphaned processes.
 - On a locked session when the laptop lid is closed (with `pam-fprintd-clamshell` installed), it polls lid state every second and exits `0` as soon as the lid opens—advancing straight to `pam_fprintd.so` so fingerprint unlock works without pressing `Esc`.
+
+## Automatic Upgrade Audit
+
+Both packages install `dpkg` `interest-noawait` file triggers watching:
+
+- `/usr/share/pam-configs/fprintd` (`libpam-fprintd`)
+- `/etc/pam.d/gdm-password` (`gdm3`)
+- `/usr/lib/os-release` (`base-files`)
+
+Whenever any of those files is updated (including during a release upgrade), `dpkg` runs a read-only audit via `postinst triggered` that:
+
+1. Checks whether stock `pam_fprintd.so` arguments drifted from the packaged profile (`WARNING`).
+2. Checks whether `/etc/pam.d/gdm-password` stopped including `common-auth` (`NOTICE` that Ubuntu may have fixed the GNOME 51 `gdm-password` stall).
+3. Verifies the packaged PAM profile / `gdm-fingerprint` diversion state.
+
+The audit stays silent on minor upgrades when nothing drifted, prints a one-line `OK` summary on `/usr/lib/os-release` updates, logs notices via `logger`, and always exits `0` so it can never fail an upgrade.
+
+Run it manually anytime or inspect logged upgrade notices:
+
+```bash
+/usr/libexec/pam-fprintd-clamshell/audit
+/usr/libexec/gdm-fingerprint-unlock-only/audit
+journalctl -t pam-fprintd-clamshell -t gdm-fingerprint-unlock-only
+```

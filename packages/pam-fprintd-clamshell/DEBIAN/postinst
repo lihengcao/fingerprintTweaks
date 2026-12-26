@@ -1,15 +1,22 @@
 #!/bin/sh
 set -e
 
-if [ "$1" = "configure" ]; then
-    if [ -z "${2:-}" ]; then
-        pam-auth-update --package \
-            --disable fprintd \
-            --disable fprintd-no-gdm-password \
-            --enable fprintd-clamshell
-    else
-        pam-auth-update --package
-    fi
-fi
+case "$1" in
+    configure)
+        if [ -z "${2:-}" ]; then
+            pam-auth-update --package \
+                --disable fprintd \
+                --disable fprintd-no-gdm-password \
+                --enable fprintd-clamshell
+        else
+            pam-auth-update --package
+        fi
+        ;;
+    triggered)
+        if [ -x /usr/libexec/pam-fprintd-clamshell/audit ]; then
+            /usr/libexec/pam-fprintd-clamshell/audit --triggered "${2:-}" || true
+        fi
+        ;;
+esac
 
 exit 0

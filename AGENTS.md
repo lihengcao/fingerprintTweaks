@@ -23,7 +23,7 @@ Run from the repository root (`/home/lihengcao/Developer/agy`):
 
 # Syntax-check build script, maintainer scripts, and PAM helpers
 bash -n build-debs.sh
-sh -n packages/*/DEBIAN/* packages/*/usr/libexec/*/*
+for f in packages/*/DEBIAN/preinst packages/*/DEBIAN/postinst packages/*/DEBIAN/prerm packages/*/DEBIAN/postrm packages/*/usr/libexec/*/*; do sh -n "$f"; done
 
 # Verify literal tab indentation in pam-auth-update profiles
 grep -P '^\t' packages/*/usr/share/pam-configs/*
@@ -54,6 +54,7 @@ Note: `build-debs.sh` uses `dpkg-deb --root-owner-group --build` and automatical
    - Do **not** park with `/bin/sleep infinity`: `pam_exec.so` starts children in a new session (`setsid`), so GDM killing `gdm-session-worker` leaves `/bin/sleep infinity` orphaned under PID 1, and it never wakes up if the user opens the lid after waking in clamshell mode. Watching PPID and `LidClosed` inside `allow-gdm-fingerprint` fixes both.
 7. **`dpkg-divert` without `DEBIAN/conffiles`:** `gdm-fingerprint-unlock-only` diverts `/etc/pam.d/gdm-fingerprint` to `/etc/pam.d/gdm-fingerprint.distrib` in `preinst` and removes the diversion in `postrm`. Do **not** list `/etc/pam.d/gdm-fingerprint` in `DEBIAN/conffiles`, or `apt remove` leaves the shim behind and `dpkg-divert --remove --rename` fails.
 8. **POSIX `sh` & `systemd-logind`:** Keep all `DEBIAN/*` maintainer scripts and `usr/libexec/*/*` helpers strict POSIX `#!/bin/sh` (no bashisms). Query lid and session lock state via `busctl` / `loginctl` rather than `/proc/acpi/button/lid/*/state`.
+9. **Non-blocking `dpkg` audit triggers:** Both packages define `DEBIAN/triggers` with `interest-noawait` on `/usr/share/pam-configs/fprintd`, `/etc/pam.d/gdm-password`, and `/usr/lib/os-release`, handled in `postinst triggered` via `usr/libexec/<pkg>/audit`. Keep `audit` strictly read-only and always exiting `0` so it can never block or break `apt` / `do-release-upgrade`.
 
 ## Release Workflow
 

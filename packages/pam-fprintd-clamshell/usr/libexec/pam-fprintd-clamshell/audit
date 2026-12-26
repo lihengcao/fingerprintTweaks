@@ -1,0 +1,122 @@
+#!/bin/sh
+# Read-only upgrade audit for pam-fprintd-clamshell.
+# Checks for drift against stock /usr/share/pam-configs/fprintd,
+# whether gdm-password still includes common-auth, and whether
+# fprintd-clamshell is active. Always exits 0 so dpkg upgrades never fail.
+
+triggered=0
+trigger_names=""
+if [ "${1:-}" = "--triggered" ]; then
+    triggered=1
+    trigger_names="${2:-}"
+fi
+
+STOCK_FPRINTD_PROFILE="${STOCK_FPRINTD_PROFILE:-/usr/share/pam-configs/fprintd}"
+PKG_FPRINTD_PROFILE="${PKG_FPRINTD_PROFILE:-/usr/share/pam-configs/fprintd-clamshell}"
+GDM_PASSWORD_PAM="${GDM_PASSWORD_PAM:-/etc/pam.d/gdm-password}"
+PAM_AUTH_STATE="${PAM_AUTH_STATE:-/var/lib/pam/auth}"
+if [ -z "${OS_RELEASE_FILE:-}" ]; then
+    if [ -f /usr/lib/os-release ]; then
+        OS_RELEASE_FILE=/usr/lib/os-release
+    else
+        OS_RELEASE_FILE=/etc/os-release
+    fi
+fi
+
+TAG="pam-fprintd-clamshell"
+
+os_name="unknown OS"
+if [ -f "$OS_RELEASE_FILE" ]; then
+    parsed_os="$(sed -n 's/^PRETTY_NAME=//p' "$OS_RELEASE_FILE" | head -n 1 | sed 's/^"//; s/"$//')"
+    [ -n "$parsed_os" ] && os_name="$parsed_os"
+fi
+
+extract_fprintd_spec() {
+    awk '
+        {
+            sub(/#.*/, "")
+            pos = index($0, "pam_fprintd.so")
+            if (pos > 0) {
+                s = substr($0, pos)
+                gsub(/[ \t]+/, " ", s)
+                sub(/[ \t]+$/, "", s)
+                print s
+                exit
+            }
+        }
+    ' "$1" 2>/dev/null
+}
+
+findings=""
+has_issue=0
+
+add_line() {
+    line="$1"
+    if [ -z "$findings" ]; then
+        findings="$line"
+    else
+        findings="${findings}
+${line}"
+    fi
+}
+
+# 1. Stock fprintd profile drift
+if [ ! -f "$STOCK_FPRINTD_PROFILE" ]; then
+    has_issue=1
+    add_line "  WARNING: stock profile $STOCK_FPRINTD_PROFILE not found."
+else
+    stock_spec="$(extract_fprintd_spec "$STOCK_FPRINTD_PROFILE")"
+    pkg_spec="$(extract_fprintd_spec "$PKG_FPRINTD_PROFILE")"
+    if [ "$stock_spec" != "$pkg_spec" ]; then
+        has_issue=1
+        add_line "  WARNING: pam_fprintd.so flags drifted from stock ($STOCK_FPRINTD_PROFILE):"
+        add_line "    stock:    ${stock_spec:-<none>}"
+        add_line "    packaged: ${pkg_spec:-<none>}"
+    else
+        add_line "  OK: pam_fprintd.so matches stock ($stock_spec)"
+    fi
+fi
+
+# 2. gdm-password upstream fix check
+if [ -f "$GDM_PASSWORD_PAM" ]; then
+    if awk '{ sub(/#.*/, "") } /^@include[ \t]+common-auth([ \t]|$)/ { found=1 } END { exit !found }' "$GDM_PASSWORD_PAM" 2>/dev/null; then
+        add_line "  OK: gdm-password still includes common-auth (skip-gdm-password guard still needed)."
+    else
+        has_issue=1
+        add_line "  NOTICE: $GDM_PASSWORD_PAM no longer includes common-auth; Ubuntu may have fixed the GNOME 51 gdm-password stall."
+    fi
+fi
+
+# 3. Active pam-auth-update module check
+if [ -f "$PAM_AUTH_STATE" ]; then
+    if grep -qx 'Module: fprintd-clamshell' "$PAM_AUTH_STATE" 2>/dev/null; then
+        add_line "  OK: fprintd-clamshell is active in $PAM_AUTH_STATE."
+    else
+        has_issue=1
+        add_line "  NOTICE: fprintd-clamshell is not currently enabled in $PAM_AUTH_STATE."
+    fi
+fi
+
+log_msg() {
+    msg="$1"
+    printf '%s\n' "$msg"
+    if [ "${AUDIT_NO_SYSLOG:-0}" != "1" ] && command -v logger >/dev/null 2>&1; then
+        printf '%s\n' "$msg" | logger -t "$TAG" >/dev/null 2>&1 || true
+    fi
+}
+
+is_os_release_trigger=0
+case " $trigger_names " in
+    *" /usr/lib/os-release "*) is_os_release_trigger=1 ;;
+esac
+
+if [ "$triggered" -eq 0 ]; then
+    printf '%s audit (%s):\n%s\n' "$TAG" "$os_name" "$findings"
+elif [ "$has_issue" -eq 1 ]; then
+    log_msg "$TAG audit ($os_name):
+$findings"
+elif [ "$is_os_release_trigger" -eq 1 ]; then
+    log_msg "$TAG audit ($os_name): OK (no drift detected)"
+fi
+
+exit 0

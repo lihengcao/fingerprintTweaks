@@ -1,15 +1,22 @@
 #!/bin/sh
 set -e
 
-if [ "$1" = "configure" ]; then
-    if [ -f /var/lib/pam/auth ] && grep -qx 'Module: fprintd' /var/lib/pam/auth; then
-        # Stock fprintd is active in common-auth; swap to fprintd-no-gdm-password
-        # so gdm-password does not claim the sensor and stall on initial login.
-        # (If fprintd-clamshell is active instead, it already skips gdm-password.)
-        pam-auth-update --package --disable fprintd --enable fprintd-no-gdm-password
-    else
-        pam-auth-update --package
-    fi
-fi
+case "$1" in
+    configure)
+        if [ -f /var/lib/pam/auth ] && grep -qx 'Module: fprintd' /var/lib/pam/auth; then
+            # Stock fprintd is active in common-auth; swap to fprintd-no-gdm-password
+            # so gdm-password does not claim the sensor and stall on initial login.
+            # (If fprintd-clamshell is active instead, it already skips gdm-password.)
+            pam-auth-update --package --disable fprintd --enable fprintd-no-gdm-password
+        else
+            pam-auth-update --package
+        fi
+        ;;
+    triggered)
+        if [ -x /usr/libexec/gdm-fingerprint-unlock-only/audit ]; then
+            /usr/libexec/gdm-fingerprint-unlock-only/audit --triggered "${2:-}" || true
+        fi
+        ;;
+esac
 
 exit 0

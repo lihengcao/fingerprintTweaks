@@ -1,0 +1,3 @@
+interest-noawait /usr/share/pam-configs/fprintd
+interest-noawait /etc/pam.d/gdm-password
+interest-noawait /usr/lib/os-release
